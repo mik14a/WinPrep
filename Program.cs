@@ -6,11 +6,10 @@ using System.IO;
 using System.Security.Principal;
 using System.Text;
 using WinPrep.Commands;
-using WinPrep.Core;
 
 namespace WinPrep;
 
-// WinPrep — プロセス一掃 (kill) とメモリ解放 (free)。reset は両者の連続実行。
+// WinPrep — プロセス一掃 (kill) とメモリ解放 (free)。reset は両者の連続実行。shortcut は .lnk 生成。
 
 class Program
 {
@@ -31,6 +30,7 @@ class Program
             KillCommand.Create(),
             FreeCommand.Create(),
             ResetCommand.Create(),
+            ShortcutCommand.Create(),
         };
 
         // 引数なし / help はヘルプ表示で 0（従来どおり）
@@ -38,7 +38,7 @@ class Program
             ? root.Parse("--help")
             : root.Parse(args);
 
-        // サブコマンド実行時のみ管理者必須（help / パースエラーは通す）
+        // kill / free / reset のみ管理者必須（shortcut は .lnk 生成だけなので不要）
         if (parseResult.Action is not HelpAction
             && parseResult.CommandResult.Command.Name is "kill" or "free" or "reset"
             && !IsAdministrator()) {

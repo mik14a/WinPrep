@@ -7,26 +7,28 @@
 ## SYNOPSIS
 
 ```text
-WinPrep.exe kill  [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close] [--keep NAME...]
-WinPrep.exe free  [--all] [--trim] [--standby] [--system-ws] [--modified] [--standby-low]
-                  [--file-cache] [--registry] [--combine] [--volume-cache]
-                  [--dry-run|-n] [--verbose|-v] [--auto-close]
-WinPrep.exe reset [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close] [--keep NAME...]
+WinPrep.exe kill     [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close] [--keep NAME...]
+WinPrep.exe free     [--all] [--trim] [--standby] [--system-ws] [--modified] [--standby-low]
+                     [--file-cache] [--registry] [--combine] [--volume-cache]
+                     [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close]
+WinPrep.exe reset    [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close] [--keep NAME...]
+WinPrep.exe shortcut <free|kill|reset> [--desktop] [--start-menu] [--path PATH...] [--force|-f]
 ```
 
 ## DESCRIPTION
 
 WinPrep は、Windows セッション上の不要プロセスを終了し、ワーキングセットや各種メモリリストを解放するための管理者向け CLI です。
 
-サブコマンドは次の3つです。
+サブコマンドは次のとおりです。
 
-| コマンド | 概要 |
-|---|---|
-| `kill` | ユーザーセッション上のプロセスを終了し、`explorer` を再起動する |
-| `free` | メモリを解放する |
-| `reset` | `kill` のあと `free` を連続実行する |
+| コマンド | 概要 | 管理者 |
+|---|---|---|
+| `kill` | ユーザーセッション上のプロセスを終了し、`explorer` を再起動する | 必須 |
+| `free` | メモリを解放する | 必須 |
+| `reset` | `kill` のあと `free` を連続実行する | 必須 |
+| `shortcut` | 上記を起動する `.lnk` を作成する | 不要（.lnk 生成のみ） |
 
-いずれも **管理者権限** が必要です（マニフェストで要求）。
+`kill` / `free` / `reset` は **管理者権限** が必要です（マニフェストで要求）。
 
 ### `kill`
 
@@ -72,6 +74,30 @@ WinPrep は、Windows セッション上の不要プロセスを終了し、ワ�
 
 `kill` の確認で中止した場合、`free` は実行しません。
 
+### `shortcut`
+
+マウスで叩けるように、現在の `WinPrep.exe` を指す `.lnk` を作ります。
+
+| preset | ファイル名 | 埋め込まれる引数 |
+|---|---|---|
+| `free` | `WinPrep Free.lnk` | `free --all --verbose` |
+| `kill` | `WinPrep Kill.lnk` | `kill --verbose` |
+| `reset` | `WinPrep Reset.lnk` | `reset --verbose` |
+
+- **確認あり**（`-y` は付けない）。非対話で使うときだけ自分で `-y` を足す（`apt -y` と同じ）。
+- **`--auto-close` なし**（結果を見てキーで閉じる）。
+- Target は **今起動している exe のパス**。Debug で作ると Debug を指すので、配布用は Release から作る。
+
+配置先:
+
+| 指定 | 結果 |
+|---|---|
+| なし | デスクトップ（`DesktopDirectory`） |
+| `--desktop` / `--start-menu` / `--path` | **指定した場所だけ**（複数可） |
+| `--start-menu` | `Environment.SpecialFolder.Programs` |
+| `--path` | `.lnk` パス、またはディレクトリ（その下に既定名） |
+| `--force` / `-f` | 同名を上書き（なければ存在時は失敗） |
+
 ## OPTIONS
 
 ### 共通
@@ -93,6 +119,16 @@ WinPrep は、Windows セッション上の不要プロセスを終了し、ワ�
 ### free
 
 上記 DESCRIPTION の各フラグを参照。
+
+### shortcut
+
+| オプション | 説明 |
+|---|---|
+| `preset` | `free` / `kill` / `reset` |
+| `--desktop` | デスクトップに作成 |
+| `--start-menu` | スタートメニュー（Programs）に作成 |
+| `--path PATH` | 出力パスまたはディレクトリ（複数可） |
+| `--force`, `-f` | 同名を上書き |
 
 ## EXIT STATUS
 
@@ -131,6 +167,15 @@ WinPrep.exe kill -y --keep notepad calc
 # 予定確認のみ
 WinPrep.exe free --all --dry-run --verbose
 WinPrep.exe reset -n
+
+# デスクトップに reset 用ショートカット
+WinPrep.exe shortcut reset
+
+# デスクトップとスタートメニューに free 用
+WinPrep.exe shortcut free --desktop --start-menu
+
+# 任意パス（上書き）
+WinPrep.exe shortcut kill --path "D:\Tools\WinPrep Kill.lnk" --force
 ```
 
 ## BUILD
