@@ -184,7 +184,7 @@ sealed class ProcessKiller
     readonly HashSet<string> _keepProcessNames;
 
     static HashSet<string> NormalizeKeepNames(IEnumerable<string>? names) {
-        HashSet<string> set = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> set = [with(StringComparer.OrdinalIgnoreCase)];
         if (names == null) return set;
 
         foreach (var raw in names) {
@@ -450,7 +450,7 @@ sealed class ProcessKiller
     static List<int> GetOwnConsoleProcessIds() {
         List<int> result = [];
         try {
-            uint[] buf = new uint[64];
+            var buf = new uint[64];
             var n = Kernel32.GetConsoleProcessList(buf, (uint)buf.Length);
             if (n == 0) return result;
             if (n > buf.Length) {
@@ -498,8 +498,7 @@ sealed class ProcessKiller
             .Select(pid => $"{GuessName(pid)}({pid})")
             .ToList();
 
-        if (extras.Count == 0) return string.Join(" ← ", chain);
-        return string.Join(" ← ", chain) + " | + " + string.Join(", ", extras);
+        return extras.Count == 0 ? string.Join(" ← ", chain) : string.Join(" ← ", chain) + " | + " + string.Join(", ", extras);
     }
 
     static string GuessName(int pid) {
@@ -562,8 +561,9 @@ sealed class ProcessKiller
     // 起動元シェル / コンソール / WT は名前では守らず doNotKill（祖先）に任せる
     // （余った pwsh 窓などは落とす。起動に使った系統だけ残る）。
     // explorer は本ループでは残し、RestartExplorer で入れ替える。
-    static readonly HashSet<string> _protectedNames = new(StringComparer.OrdinalIgnoreCase)
-    {
+    static readonly HashSet<string> _protectedNames =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         // インタラクティブ セッションの骨格
         "csrss",
         "winlogon",
@@ -582,5 +582,5 @@ sealed class ProcessKiller
 
         // 本ツール
         "WinPrep",
-    };
+    ];
 }

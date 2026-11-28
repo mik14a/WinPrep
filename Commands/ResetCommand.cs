@@ -82,10 +82,7 @@ static class ResetCommand
 
         WaitIfInteractive(autoClose);
 
-        if (killCode == 2 && freeCode == 3) return 4;
-        if (killCode == 2) return 2;
-        if (freeCode == 3) return 3;
-        return 0;
+        return killCode == 2 && freeCode == 3 ? 4 : killCode == 2 ? 2 : freeCode == 3 ? 3 : 0;
     }
 
     static void WaitIfInteractive(bool autoClose) {

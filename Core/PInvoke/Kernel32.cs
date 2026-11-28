@@ -86,7 +86,7 @@ static class Kernel32
     public const uint FILE_SHARE_WRITE = 0x2;
     public const uint OPEN_EXISTING = 3;
     public const uint FILE_FLAG_BACKUP_SEMANTICS = 0x02000000;
-    public static readonly IntPtr InvalidHandleValue = new IntPtr(-1);
+    public static readonly IntPtr InvalidHandleValue = new(-1);
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
     public struct PROCESSENTRY32

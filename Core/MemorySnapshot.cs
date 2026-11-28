@@ -60,14 +60,13 @@ readonly struct MemorySnapshot
         const double kb = 1024.0;
         const double mb = kb * 1024;
         const double gb = mb * 1024;
-        if (bytes >= (ulong)gb) return $"{bytes / gb:0.00} GiB";
-        if (bytes >= (ulong)mb) return $"{bytes / mb:0.0} MiB";
-        if (bytes >= (ulong)kb) return $"{bytes / kb:0.0} KiB";
-        return $"{bytes} B";
+        return bytes >= (ulong)gb
+            ? $"{bytes / gb:0.00} GiB"
+            : bytes >= (ulong)mb ? $"{bytes / mb:0.0} MiB" : bytes >= (ulong)kb ? $"{bytes / kb:0.0} KiB" : $"{bytes} B";
     }
 
     static string FormatBytesSigned(long bytes) {
-        var abs = bytes < 0 ? (ulong)(-bytes) : (ulong)bytes;
+        var abs = bytes < 0 ? (ulong)-bytes : (ulong)bytes;
         return FormatBytes(abs);
     }
 }

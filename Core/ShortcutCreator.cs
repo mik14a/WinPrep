@@ -155,17 +155,13 @@ sealed class ShortcutCreator
     /// .lnk で終わる → ファイルパス。それ以外でディレクトリっぽい → 既定ファイル名を足す。
     /// </summary>
     static string ResolveLinkPath(string path, string fileName) {
-        if (path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) {
-            return path;
-        }
-
-        if (Directory.Exists(path)
+        return path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)
+            ? path
+            : Directory.Exists(path)
             || path.EndsWith(Path.DirectorySeparatorChar.ToString())
             || path.EndsWith(Path.AltDirectorySeparatorChar.ToString())
-            || string.IsNullOrEmpty(Path.GetExtension(path))) {
-            return Path.Combine(path, fileName);
-        }
-
-        return path;
+            || string.IsNullOrEmpty(Path.GetExtension(path))
+            ? Path.Combine(path, fileName)
+            : path;
     }
 }

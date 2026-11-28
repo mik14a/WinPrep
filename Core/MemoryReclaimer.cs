@@ -272,11 +272,9 @@ class MemoryReclaimer
         Trace.TraceVerbose($"  volume tally: ok={ok} fail/skip={fail}");
         EndPhase(before);
 
-        if (ok > 0) {
-            return new StandbyPurgeResult(skipped: false, attempted: true, success: true, ntstatus: 0, message: $"ok ({ok} volumes)");
-        }
-
-        return new StandbyPurgeResult(
+        return ok > 0
+            ? new StandbyPurgeResult(skipped: false, attempted: true, success: true, ntstatus: 0, message: $"ok ({ok} volumes)")
+            : new StandbyPurgeResult(
             skipped: false,
             attempted: true,
             success: false,
