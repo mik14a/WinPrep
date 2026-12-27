@@ -6,12 +6,20 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>assets\icons\winprep.ico</ApplicationIcon>
     <RootNamespace>WinPrep</RootNamespace>
     <AssemblyName>WinPrep</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="System.CommandLine" Version="2.0.9" />
+  </ItemGroup>
+
+  <!-- ショートカット作成用。exe と同階層に出力する -->
+  <ItemGroup>
+    <None Include="assets\icons\winprep-kill.ico" CopyToOutputDirectory="PreserveNewest" Link="winprep-kill.ico" />
+    <None Include="assets\icons\winprep-free.ico" CopyToOutputDirectory="PreserveNewest" Link="winprep-free.ico" />
+    <None Include="assets\icons\winprep-reset.ico" CopyToOutputDirectory="PreserveNewest" Link="winprep-reset.ico" />
   </ItemGroup>
 
 </Project>
