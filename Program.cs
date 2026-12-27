@@ -9,7 +9,7 @@ using WinPrep.Commands;
 
 namespace WinPrep;
 
-// WinPrep — プロセス一掃 (kill) とメモリ解放 (free)。reset は両者の連続実行。shortcut は .lnk 生成。
+// WinPrep — プロセス一掃 (kill)、メモリ解放 (free)、通知領域アイコン設定のクリア (tray)、.lnk 生成 (shortcut)。reset は kill → free の連続実行。
 
 class Program
 {
@@ -26,11 +26,12 @@ class Program
         Core.Trace.TraceInformation($"WinPrep start args=[{string.Join(" ", args)}] log={logPath ?? "(none)"}");
         Core.Trace.TraceInformation($"PID={Process.GetCurrentProcess().Id} elevated={IsAdministrator()}");
 
-        var root = new RootCommand("WinPrep — プロセス一掃とメモリ解放") {
+        var root = new RootCommand("WinPrep — プロセス一掃・メモリ解放・トレイ設定クリア") {
             KillCommand.Create(),
             FreeCommand.Create(),
             ResetCommand.Create(),
             ShortcutCommand.Create(),
+            TrayCommand.Create(),
         };
 
         // 引数なし / help はヘルプ表示で 0（従来どおり）

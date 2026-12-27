@@ -307,8 +307,15 @@ sealed class ProcessKiller
     /// explorer 本体だけ落とす（ツリー殺しは自プロセスを巻き込み得るので使わない）。
     /// 親が explorer でもスキップしない（ショートカット起動で親が explorer になる）。
     /// </summary>
-    static bool RestartExplorer() {
+    internal static bool RestartExplorer() {
         Trace.TraceInformation("explorer を再起動します…");
+        var stopped = StopExplorer();
+        var started = StartExplorer();
+        return stopped && started;
+    }
+
+    /// <summary>explorer 本体だけを止める。tray は削除前に止めて書き戻しを防ぐ。</summary>
+    internal static bool StopExplorer() {
         var ok = true;
 
         foreach (var p in Process.GetProcessesByName("explorer")) {
@@ -329,6 +336,11 @@ sealed class ProcessKiller
             }
         }
 
+        return ok;
+    }
+
+    /// <summary>explorer を起動する。</summary>
+    internal static bool StartExplorer() {
         var explorerPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.Windows),
             "explorer.exe");
@@ -341,10 +353,10 @@ sealed class ProcessKiller
             Trace.TraceVerbose("  OK    started explorer");
         } catch (Exception ex) {
             Trace.TraceInformation($"  FAIL  start explorer: {ex.Message}");
-            ok = false;
+            return false;
         }
 
-        return ok;
+        return true;
     }
 
     /// <summary>

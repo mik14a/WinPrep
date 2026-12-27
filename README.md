@@ -13,6 +13,8 @@ WinPrep.exe free     [--all] [--trim] [--standby] [--system-ws] [--modified] [--
                      [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close]
 WinPrep.exe reset    [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close] [--keep NAME...]
 WinPrep.exe shortcut <free|kill|reset> [--desktop] [--start-menu] [--path PATH...] [--force|-f]
+WinPrep.exe tray     [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close]
+                     [--no-restart] [--backup]
 ```
 
 ## DESCRIPTION
@@ -27,6 +29,7 @@ WinPrep は、Windows セッション上の不要プロセスを終了し、ワ�
 | `free` | メモリを解放する | 必須 |
 | `reset` | `kill` のあと `free` を連続実行する | 必須 |
 | `shortcut` | 上記を起動する `.lnk` を作成する | 不要（.lnk 生成のみ） |
+| `tray` | 通知領域（タスクトレイ）のアイコン設定をクリアする | 不要（HKCU のみ） |
 
 `kill` / `free` / `reset` は **管理者権限** が必要です（マニフェストで要求）。
 
@@ -98,6 +101,24 @@ WinPrep は、Windows セッション上の不要プロセスを終了し、ワ�
 | `--path` | `.lnk` パス、またはディレクトリ（その下に既定名） |
 | `--force` / `-f` | 同名を上書き（なければ存在時は失敗） |
 
+### `tray`
+
+`HKCU\Control Panel\NotifyIconSettings` をキーごと削除し、通知領域のアイコン設定を初期状態に戻します。
+
+次の順で実行します。
+
+1. （`--backup` 時）`reg.exe export` で `.reg` に保存
+2. `explorer` 停止（`--no-restart` 時はスキップ）
+3. キー削除
+4. `explorer` 起動（`--no-restart` 時はスキップ）
+
+削除されるもの:
+
+- アイコン 1 件ごとのサブキー（`ExecutablePath` / `IconGuid` / `IsPromoted` / `StartPos` / `IconSnapshot` など。ビルドや版数の変わるパスで増殖し、消えない残骸になる）
+- 直下の `UIOrderList`（並び順）、`Version`、`MigrationStatus`
+
+対象は実行ユーザーの `HKCU` だけで、特権は不要（`app.manifest` のため結果として昇格実行になるが、書き込むのは同じユーザーの `HKCU`）。`explorer` を再起動しないと反映されません。
+
 ## OPTIONS
 
 ### 共通
@@ -130,6 +151,13 @@ WinPrep は、Windows セッション上の不要プロセスを終了し、ワ�
 | `--path PATH` | 出力パスまたはディレクトリ（複数可） |
 | `--force`, `-f` | 同名を上書き |
 
+### tray
+
+| オプション | 説明 |
+|---|---|
+| `--no-restart` | `explorer` を再起動しない（次回ログオン等で反映） |
+| `--backup` | 削除前に `%LocalAppData%\WinPrep\backup\notifyiconsettings-<日時>-<PID>.reg` へ書き出す |
+
 ## EXIT STATUS
 
 | code | 意味 |
@@ -140,6 +168,7 @@ WinPrep は、Windows セッション上の不要プロセスを終了し、ワ�
 | 3 | free 段に失敗あり（trim の Failed、または各解放 API 失敗。trim の AccessDenied は含めない） |
 | 4 | kill と free の両方に失敗 |
 | 5 | 確認プロンプトで中止（`reset` 時は free 未実行） |
+| 6 | tray 失敗（レジストリ削除、または explorer 再起動に失敗） |
 
 ## EXAMPLES
 
@@ -176,6 +205,16 @@ WinPrep.exe shortcut free --desktop --start-menu
 
 # 任意パス（上書き）
 WinPrep.exe shortcut kill --path "D:\Tools\WinPrep Kill.lnk" --force
+
+# トレイアイコン設定をクリア（確認あり / explorer 再起動あり）
+WinPrep.exe tray
+WinPrep.exe tray -y --backup
+
+# 何を消すか中身を見たい
+WinPrep.exe tray -n -v
+
+# 設定だけ消して explorer は触らない
+WinPrep.exe tray -y --no-restart
 ```
 
 ## BUILD
@@ -199,3 +238,5 @@ dotnet build -c Release
 - `--standby` 等の成否は OS バージョンや権限状態に依存します。
 - トリム直後は一時的に応答性が落ちることがあります。
 - `kill` / `reset` は保護対象以外のユーザープロセスを終了します。必要なプロセスは `--keep` で残してください。
+- `tray` は `HKCU\Control Panel\NotifyIconSettings` をキーごと削除します。アイコンの表示/非表示と並び順が初期化されるので、状態を残したいときは `--backup` を付けてから実行してください（出力された `.reg` をダブルクリックで復元できます）。
+- `tray` が書き込むのは実行ユーザーの `HKCU` だけです。
