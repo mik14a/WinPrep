@@ -26,6 +26,7 @@ sealed class ProcessKiller
         _force = force;
         _dryRun = dryRun;
         _autoClose = autoClose;
+        _elevated = Elevation.IsAdministrator();
         _keepProcessNames = NormalizeKeepNames(keepProcessNames);
     }
 
@@ -100,7 +101,7 @@ sealed class ProcessKiller
                 }
             }
 
-            if (!_dryRun) {
+            if (!_dryRun && _elevated) {
                 Trace.TraceVerbose("=== privileges ===");
                 TokenPrivileges.EnsureDebugPrivilege();
                 Trace.TraceVerbose("");
@@ -134,12 +135,20 @@ sealed class ProcessKiller
                     }
 
                     if (IsAlive(t.Id)) {
-                        failed++;
-                        Trace.TraceVerbose($"  FAIL  {t.Name} ({t.Id}): still alive");
+                        if (!_elevated) {
+                            skippedRun++;
+                            Trace.TraceVerbose($"  SKIP  {t.Name} ({t.Id}): 権限不足");
+                        } else {
+                            failed++;
+                            Trace.TraceVerbose($"  FAIL  {t.Name} ({t.Id}): still alive");
+                        }
                     } else {
                         killed++;
                         Trace.TraceVerbose($"  OK    killed {t.Name} ({t.Id})");
                     }
+                } catch (Win32Exception ex) when (!_elevated && ex.NativeErrorCode == 5) {
+                    skippedRun++;
+                    Trace.TraceVerbose($"  SKIP  {t.Name} ({t.Id}): アクセス拒否");
                 } catch (Exception ex) {
                     failed++;
                     Trace.TraceVerbose($"  FAIL  {t.Name} ({t.Id}): {ex.Message}");
@@ -181,6 +190,7 @@ sealed class ProcessKiller
     readonly bool _force;
     readonly bool _dryRun;
     readonly bool _autoClose;
+    readonly bool _elevated;
     readonly HashSet<string> _keepProcessNames;
 
     static HashSet<string> NormalizeKeepNames(IEnumerable<string>? names) {

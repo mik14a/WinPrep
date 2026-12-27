@@ -11,34 +11,34 @@ static class FreeCommand
     public const int ExitCancelled = 5;
 
     static readonly Option<bool> AllOption = new("--all") {
-        Description = "可能な解放をすべて実行（Mem Reduct 相当 + trim）"
+        Description = "可能な解放をすべて実行（Mem Reduct 相当 + trim。* 付きは管理者のみ）"
     };
     static readonly Option<bool> TrimOption = new("--trim") {
         Description = "プロセス WS をトリム"
     };
     static readonly Option<bool> StandbyOption = new("--standby") {
-        Description = "スタンバイリストを解放"
+        Description = "スタンバイリストを解放（管理者）"
     };
     static readonly Option<bool> SystemWsOption = new("--system-ws") {
-        Description = "システムワーキングセットを解放（MemoryEmptyWorkingSets）"
+        Description = "システムワーキングセットを解放（MemoryEmptyWorkingSets、管理者）"
     };
     static readonly Option<bool> ModifiedOption = new("--modified") {
-        Description = "Modified List をフラッシュ"
+        Description = "Modified List をフラッシュ（管理者）"
     };
     static readonly Option<bool> StandbyLowOption = new("--standby-low") {
-        Description = "Low Priority Standby を解放"
+        Description = "Low Priority Standby を解放（管理者）"
     };
     static readonly Option<bool> FileCacheOption = new("--file-cache") {
-        Description = "システムファイルキャッシュを解放（win / Mem Reduct: System file cache）"
+        Description = "システムファイルキャッシュを解放（win / Mem Reduct: System file cache、管理者）"
     };
     static readonly Option<bool> RegistryOption = new("--registry") {
-        Description = "レジストリキャッシュを解放（win8.1+）"
+        Description = "レジストリキャッシュを解放（win8.1+、管理者）"
     };
     static readonly Option<bool> CombineOption = new("--combine") {
-        Description = "メモリリストを結合（win10+）"
+        Description = "メモリリストを結合（win10+、管理者）"
     };
     static readonly Option<bool> VolumeCacheOption = new("--volume-cache") {
-        Description = "ボリュームキャッシュをフラッシュ（Modified file cache 相当）"
+        Description = "ボリュームキャッシュをフラッシュ（Modified file cache 相当、管理者）"
     };
     static readonly Option<bool> VerboseOption = new("--verbose", "-v") {
         Description = "詳細ログ（Trace レベル Verbose）"
@@ -116,22 +116,38 @@ static class FreeCommand
         }
         if (dryRun) Trace.TraceInformation("※ dry-run: 実際の処理は行いません。");
 
+        var elevated = Elevation.IsAdministrator();
+        List<string> privilegeSkips = [];
+        if (!elevated) {
+            SkipUnlessElevated(ref doSystemWs, "system-ws", privilegeSkips);
+            SkipUnlessElevated(ref doFileCache, "file-cache", privilegeSkips);
+            SkipUnlessElevated(ref doVolumeCache, "volume-cache", privilegeSkips);
+            SkipUnlessElevated(ref doModified, "modified", privilegeSkips);
+            SkipUnlessElevated(ref doStandby, "standby", privilegeSkips);
+            SkipUnlessElevated(ref doStandbyLow, "standby-low", privilegeSkips);
+            SkipUnlessElevated(ref doRegistry, "registry", privilegeSkips);
+            SkipUnlessElevated(ref doCombine, "combine", privilegeSkips);
+        }
+
         var any =
             doTrim || doStandby || doSystemWs || doModified || doStandbyLow
             || doFileCache || doRegistry || doCombine || doVolumeCache;
 
         Trace.TraceInformation("");
+        if (privilegeSkips.Count > 0) {
+            Trace.TraceInformation("管理者権限がないためスキップ: " + string.Join(", ", privilegeSkips));
+        }
         Trace.TraceInformation($"実行: {FormatRunSummary(doTrim, doSystemWs, doFileCache, doVolumeCache, doModified, doStandby, doStandbyLow, doRegistry, doCombine)}");
         Trace.TraceVerbose("=== plan ===");
-        Trace.TraceVerbose($"  trim          : {(doTrim ? "RUN" : "skip")}");
-        Trace.TraceVerbose($"  system-ws     : {(doSystemWs ? "RUN" : "skip")}");
-        Trace.TraceVerbose($"  file-cache    : {(doFileCache ? "RUN" : "skip")}");
-        Trace.TraceVerbose($"  volume-cache  : {(doVolumeCache ? "RUN" : "skip")}");
-        Trace.TraceVerbose($"  modified      : {(doModified ? "RUN" : "skip")}");
-        Trace.TraceVerbose($"  standby       : {(doStandby ? "RUN" : "skip")}");
-        Trace.TraceVerbose($"  standby-low   : {(doStandbyLow ? "RUN" : "skip")}");
-        Trace.TraceVerbose($"  registry      : {(doRegistry ? "RUN" : "skip")}");
-        Trace.TraceVerbose($"  combine       : {(doCombine ? "RUN" : "skip")}");
+        Trace.TraceVerbose($"  trim          : {PlanLabel(doTrim, false)}");
+        Trace.TraceVerbose($"  system-ws     : {PlanLabel(doSystemWs, privilegeSkips.Contains("system-ws"))}");
+        Trace.TraceVerbose($"  file-cache    : {PlanLabel(doFileCache, privilegeSkips.Contains("file-cache"))}");
+        Trace.TraceVerbose($"  volume-cache  : {PlanLabel(doVolumeCache, privilegeSkips.Contains("volume-cache"))}");
+        Trace.TraceVerbose($"  modified      : {PlanLabel(doModified, privilegeSkips.Contains("modified"))}");
+        Trace.TraceVerbose($"  standby       : {PlanLabel(doStandby, privilegeSkips.Contains("standby"))}");
+        Trace.TraceVerbose($"  standby-low   : {PlanLabel(doStandbyLow, privilegeSkips.Contains("standby-low"))}");
+        Trace.TraceVerbose($"  registry      : {PlanLabel(doRegistry, privilegeSkips.Contains("registry"))}");
+        Trace.TraceVerbose($"  combine       : {PlanLabel(doCombine, privilegeSkips.Contains("combine"))}");
 
         MemorySnapshot? overallBefore = null;
         if (Trace.IsVerbose && MemorySnapshot.TryCapture(out var startSnap)) {
@@ -143,7 +159,9 @@ static class FreeCommand
 
         if (!any) {
             Trace.TraceInformation("");
-            Trace.TraceInformation("実行する解放がありません（フラグを指定するか --all）。");
+            Trace.TraceInformation(privilegeSkips.Count > 0
+                ? "実行する解放がありません（管理者権限が必要な項目はスキップしました）。"
+                : "実行する解放がありません（フラグを指定するか --all）。");
             WaitIfInteractive(autoClose);
             return 0;
         }
@@ -240,6 +258,16 @@ static class FreeCommand
         if (doRegistry) run.Add("registry");
         if (doCombine) run.Add("combine");
         return run.Count == 0 ? "(なし)" : string.Join(", ", run) + $" ({run.Count})";
+    }
+
+    static void SkipUnlessElevated(ref bool requested, string name, List<string> privilegeSkips) {
+        if (!requested) return;
+        requested = false;
+        privilegeSkips.Add(name);
+    }
+
+    static string PlanLabel(bool run, bool privilegeSkip) {
+        return run ? "RUN" : privilegeSkip ? "skip (管理者権限が必要)" : "skip";
     }
 
     static void WaitIfInteractive(bool autoClose) {

@@ -6,13 +6,15 @@ Windows セッション上の不要なプロセスを終了し、メモリ解放
 
 | コマンド | 概要 | 処理上の管理者権限 |
 |---|---|---|
-| `kill` | ユーザーセッション上のプロセスを終了し、`explorer` を再起動する | 必須 |
-| `free` | プロセスのワーキングセットや各種メモリリストを解放する | 必須 |
-| `reset` | `kill` に続けて `free --all` を実行する | 必須 |
+| `kill` | ユーザーセッション上のプロセスを終了し、`explorer` を再起動する | 任意（届く範囲だけ終了） |
+| `free` | プロセスのワーキングセットや各種メモリリストを解放する | 任意（`*` 付き項目は管理者のみ） |
+| `reset` | `kill` に続けて `free --all` を実行する | 任意（`free` の `*` 付き項目は管理者のみ） |
 | `tray` | 通知領域のアイコン設定（`HKCU`）をクリアする | 不要 |
 | `shortcut` | 上記コマンドを起動するショートカット（`.lnk`）を作成する | 不要 |
 
-> `app.manifest` で管理者昇格（`requireAdministrator`）を要求しているため、実行ファイルの起動時には UAC 昇格が行われます。`tray` と `shortcut` の処理自体は特権を使いません。
+> 通常は User 権限で起動します。管理者ターミナルから起動するか、右クリックの「管理者として実行」で昇格します。管理者でないときに `*` 付きの操作を指定した場合は、実行せず skip します。
+
+> 解放フラグ名の `*` は管理者権限が必要な項目です。
 
 ## 動作環境とビルド
 
@@ -20,7 +22,7 @@ Windows セッション上の不要なプロセスを終了し、メモリ解放
 
 - Windows
 - .NET Framework 4.8
-- 管理者権限
+- 通常は User 権限。`*` 付きの解放を行うときだけ管理者権限
 
 ### ビルド
 
@@ -33,13 +35,13 @@ dotnet build -c Release
 ## よくある使い方
 
 ```powershell
-# プロセス一掃 + メモリ解放を一括実行
+# プロセス一掃 + メモリ解放を一括実行（* 付き解放まで行う場合は管理者として実行）
 WinPrep.exe reset -y
 
 # 特定プロセスを残して一括実行
 WinPrep.exe reset -y --keep notepad
 
-# メモリ解放を一通り実行（確認あり）
+# メモリ解放を一通り実行（確認あり。User 権限では trim のみ）
 WinPrep.exe free --all
 
 # 実行予定だけ確認（実際には変更しない）
@@ -70,7 +72,7 @@ WinPrep.exe shortcut reset
 
 ### `kill`
 
-現在のユーザーセッションに属するプロセスを終了し、最後に `explorer` を再起動します。
+現在のユーザーセッションに属するプロセスを終了し、最後に `explorer` を再起動します。User 権限では、届くプロセスだけを終了します。
 
 ```text
 WinPrep.exe kill [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close] [--keep NAME...]
@@ -114,28 +116,30 @@ WinPrep.exe free [--all] [--trim] [--standby] [--system-ws] [--modified] [--stan
 
 解放項目は **明示指定** です。フラグを 1 つも指定しない場合は何も実行しません（すべて skip）。まとめて実行する場合は `--all` を使います（Mem Reduct 相当の解放 + プロセス WS トリム）。
 
+`*` 付きの項目は管理者権限が必要です。User 権限で指定した場合は実行せず skip します。`--all` を User 権限で実行した場合は `--trim` だけを行います。
+
 #### 解放フラグ
 
 | フラグ | 内容 |
 |---|---|
-| `--all` | 下の項目をすべて実行 |
+| `--all` | 下の項目をすべて実行（User 権限では `--trim` のみ） |
 | `--trim` | プロセスワーキングセットのトリム |
-| `--standby` | スタンバイリストの解放 |
-| `--system-ws` | システムワーキングセットの解放（`MemoryEmptyWorkingSets`） |
-| `--modified` | Modified List のフラッシュ |
-| `--standby-low` | Low Priority Standby の解放 |
-| `--file-cache` | システムファイルキャッシュの解放 |
-| `--registry` | レジストリキャッシュの解放（Windows 8.1+） |
-| `--combine` | メモリリストの結合（Windows 10+） |
-| `--volume-cache` | ボリュームキャッシュのフラッシュ |
+| `--standby` * | スタンバイリストの解放 |
+| `--system-ws` * | システムワーキングセットの解放（`MemoryEmptyWorkingSets`） |
+| `--modified` * | Modified List のフラッシュ |
+| `--standby-low` * | Low Priority Standby の解放 |
+| `--file-cache` * | システムファイルキャッシュの解放 |
+| `--registry` * | レジストリキャッシュの解放（Windows 8.1+） |
+| `--combine` * | メモリリストの結合（Windows 10+） |
+| `--volume-cache` * | ボリュームキャッシュのフラッシュ |
 
 #### 使用例
 
 ```powershell
-# スタンバイリストだけ解放
+# スタンバイリストだけ解放（管理者として実行）
 WinPrep.exe free --standby
 
-# 詳細ログ付きで解放
+# 詳細ログ付きで解放（管理者として実行）
 WinPrep.exe free --standby --verbose
 
 # すべて解放（予定確認のみ）
@@ -156,7 +160,7 @@ WinPrep.exe reset [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close] [--kee
 
 1. `kill` を実行（`--yes` / `--keep` などを引き継ぐ）
 2. `explorer` を再起動（`kill` 内）
-3. `free --all` 相当の解放を実行（全項目固定）
+3. `free --all` 相当の解放を実行（全項目固定。User 権限では `--trim` のみ）
 
 `kill` の確認プロンプトで中止した場合、`free` は実行しません。
 
@@ -245,6 +249,7 @@ WinPrep.exe shortcut <free|kill|reset|tray> [--desktop] [--start-menu] [--path P
 
 - **確認プロンプトあり**（`-y` は付けません。非対話で使いたい場合だけ手動で `-y` を追加してください）
 - **`--auto-close` なし**（実行結果を確認したあとキー入力で閉じます）
+- 作成した `.lnk` は **User 権限で起動** します。`*` 付きの解放まで行う場合は、ショートカットを「管理者として実行」にしてください
 - リンク先は **実行中の `WinPrep.exe` のパス** です。Debug ビルドから作ると Debug 版を指すため、常用・配布用は Release ビルドから作成してください
 - アイコンは exe と同階層の `winprep-<preset>.ico` を使用します。見つからない場合は exe に埋め込まれたアイコンを使います
 
@@ -282,9 +287,9 @@ WinPrep.exe shortcut tray
 | コード | 意味 |
 |---|---|
 | `0` | 成功 |
-| `1` | 引数エラー / 非 Windows / 非管理者 / ショートカット作成失敗 |
-| `2` | `kill` 段に失敗あり（対象終了失敗、または `explorer` 再起動失敗） |
-| `3` | `free` 段に失敗あり（`trim` の Failed、または各解放 API の失敗。`trim` の AccessDenied は含めない） |
+| `1` | 引数エラー / 非 Windows / ショートカット作成失敗 |
+| `2` | `kill` 段に失敗あり（対象終了失敗、または `explorer` 再起動失敗。User 権限のアクセス拒否は含めない） |
+| `3` | `free` 段に失敗あり（`trim` の Failed、または各解放 API の失敗。`trim` の AccessDenied と、権限不足による skip は含めない） |
 | `4` | `kill` と `free` の両方に失敗 |
 | `5` | 確認プロンプトで中止（`reset` 時は `free` 未実行） |
 | `6` | `tray` 失敗（レジストリ削除、または `explorer` 再起動に失敗） |
@@ -292,6 +297,7 @@ WinPrep.exe shortcut tray
 ## ログと注意点
 
 - **ログ出力先**: 実行ログは `%LocalAppData%\WinPrep\logs\` に保存されます。
+- **権限**: 通常は User 権限で起動します。`*` 付きの解放は管理者として実行したときだけ行い、User 権限では skip します。
 - **メモリ解放の性質**: 空きメモリの表示を盛るためのツールではなく、WS トリムと各種リスト解放を行うコマンドです。`--standby` などの成否は OS バージョンや権限状態に依存します。
 - **トリム直後の挙動**: ワーキングセットをトリムした直後は、ページ再読み込みのため一時的に応答性が落ちることがあります。
 - **`kill` / `reset` の注意**: 保護対象以外のユーザープロセスをすべて終了します。残したいプロセスがある場合は `--keep` で指定してください。

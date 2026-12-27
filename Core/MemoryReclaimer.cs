@@ -16,7 +16,7 @@ class MemoryReclaimer
     public MemoryReclaimer(bool dryRun) {
         _dryRun = dryRun;
         // 管理者でも Se*Privilege は既定で無効。NtSetSystemInformation 前に有効化する。
-        if (!_dryRun) {
+        if (!_dryRun && Elevation.IsAdministrator()) {
             Trace.TraceVerbose("");
             Trace.TraceVerbose("=== privileges ===");
             TokenPrivileges.EnsureMemoryPrivileges();
