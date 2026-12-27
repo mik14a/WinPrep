@@ -20,6 +20,7 @@
     <None Include="assets\icons\winprep-kill.ico" CopyToOutputDirectory="PreserveNewest" Link="winprep-kill.ico" />
     <None Include="assets\icons\winprep-free.ico" CopyToOutputDirectory="PreserveNewest" Link="winprep-free.ico" />
     <None Include="assets\icons\winprep-reset.ico" CopyToOutputDirectory="PreserveNewest" Link="winprep-reset.ico" />
+    <None Include="assets\icons\winprep-tray.ico" CopyToOutputDirectory="PreserveNewest" Link="winprep-tray.ico" />
   </ItemGroup>
 
 </Project>
