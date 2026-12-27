@@ -7,7 +7,7 @@ namespace WinPrep.Core.Interop;
 /// <summary>.lnk を WScript.Shell COM で生成する（追加参照なし）。</summary>
 static class ShellLink
 {
-    public static void Create(string linkPath, string targetPath, string arguments, string workingDirectory) {
+    public static void Create(string linkPath, string targetPath, string arguments, string workingDirectory, string? iconLocation = null) {
         var shellType = Type.GetTypeFromProgID("WScript.Shell")
             ?? throw new InvalidOperationException("WScript.Shell を作成できません。");
 
@@ -31,6 +31,11 @@ static class ShellLink
             SetProperty(shortcut, "TargetPath", targetPath);
             SetProperty(shortcut, "Arguments", arguments ?? "");
             SetProperty(shortcut, "WorkingDirectory", workingDirectory ?? "");
+
+            if (!string.IsNullOrEmpty(iconLocation)) {
+                SetProperty(shortcut, "IconLocation", iconLocation!);
+            }
+
             Invoke(shortcut, "Save");
         } finally {
             if (shortcut != null && Marshal.IsComObject(shortcut)) {

@@ -33,6 +33,7 @@ sealed class ShortcutCreator
             return 1;
         }
 
+        var iconLocation = ResolveIconLocation(preset);
         var destinations = BuildDestinations(desktop, startMenu, paths, fileName);
         if (destinations.Count == 0) {
             Trace.TraceInformation("作成先を解決できませんでした。");
@@ -55,7 +56,7 @@ sealed class ShortcutCreator
                     continue;
                 }
 
-                ShellLink.Create(linkPath, _targetPath, arguments, _workingDirectory);
+                ShellLink.Create(linkPath, _targetPath, arguments, _workingDirectory, iconLocation);
                 Trace.TraceInformation($"Created: {linkPath}");
                 Trace.TraceInformation($"  Target: {_targetPath}");
                 Trace.TraceInformation($"  Args:   {arguments}");
@@ -84,6 +85,12 @@ sealed class ShortcutCreator
 
         // 取れないのはロジック／環境異常。握りつぶさない。
         return fromArgs;
+    }
+
+    /// <summary>exe と同階層の winprep-&lt;preset&gt;.ico。無い場合は null（exe に埋め込んだアイコンになる）。</summary>
+    string? ResolveIconLocation(string preset) {
+        var iconPath = Path.Combine(_workingDirectory, $"winprep-{preset}.ico");
+        return File.Exists(iconPath) ? $"{iconPath},0" : null;
     }
 
     static bool TryResolvePreset(string preset, out string displayName, out string arguments, out string fileName) {
