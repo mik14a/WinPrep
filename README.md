@@ -1,247 +1,298 @@
-# WINPREP(1)
+# WinPrep
 
-## NAME
+Windows セッション上の不要なプロセスを終了し、メモリ解放や通知領域（タスクトレイ）アイコン設定の初期化を行うための CLI ツールです。
 
-`winprep` — Windows のプロセス一掃とメモリ解放
+## サブコマンド一覧
 
-## SYNOPSIS
-
-```text
-WinPrep.exe kill     [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close] [--keep NAME...]
-WinPrep.exe free     [--all] [--trim] [--standby] [--system-ws] [--modified] [--standby-low]
-                     [--file-cache] [--registry] [--combine] [--volume-cache]
-                     [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close]
-WinPrep.exe reset    [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close] [--keep NAME...]
-WinPrep.exe shortcut <free|kill|reset|tray> [--desktop] [--start-menu] [--path PATH...] [--force|-f]
-WinPrep.exe tray     [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close]
-                     [--no-restart] [--backup]
-```
-
-## DESCRIPTION
-
-WinPrep は、Windows セッション上の不要プロセスを終了し、ワーキングセットや各種メモリリストを解放するための管理者向け CLI です。
-
-サブコマンドは次のとおりです。
-
-| コマンド | 概要 | 管理者 |
+| コマンド | 概要 | 処理上の管理者権限 |
 |---|---|---|
 | `kill` | ユーザーセッション上のプロセスを終了し、`explorer` を再起動する | 必須 |
-| `free` | メモリを解放する | 必須 |
-| `reset` | `kill` のあと `free` を連続実行する | 必須 |
-| `shortcut` | 上記を起動する `.lnk` を作成する | 不要（.lnk 生成のみ） |
-| `tray` | 通知領域（タスクトレイ）のアイコン設定をクリアする | 不要（HKCU のみ） |
+| `free` | プロセスのワーキングセットや各種メモリリストを解放する | 必須 |
+| `reset` | `kill` に続けて `free --all` を実行する | 必須 |
+| `tray` | 通知領域のアイコン設定（`HKCU`）をクリアする | 不要 |
+| `shortcut` | 上記コマンドを起動するショートカット（`.lnk`）を作成する | 不要 |
 
-`kill` / `free` / `reset` は **管理者権限** が必要です（マニフェストで要求）。
+> `app.manifest` で管理者昇格（`requireAdministrator`）を要求しているため、実行ファイルの起動時には UAC 昇格が行われます。`tray` と `shortcut` の処理自体は特権を使いません。
+
+## 動作環境とビルド
+
+### 動作環境
+
+- Windows
+- .NET Framework 4.8
+- 管理者権限
+
+### ビルド
+
+```powershell
+dotnet build -c Release
+```
+
+成果物は `bin/Release/net48/WinPrep.exe` に出力されます。ショートカット用アイコン（`winprep-*.ico`）も同階層にコピーされます。
+
+## よくある使い方
+
+```powershell
+# プロセス一掃 + メモリ解放を一括実行
+WinPrep.exe reset -y
+
+# 特定プロセスを残して一括実行
+WinPrep.exe reset -y --keep notepad
+
+# メモリ解放を一通り実行（確認あり）
+WinPrep.exe free --all
+
+# 実行予定だけ確認（実際には変更しない）
+WinPrep.exe reset --dry-run --verbose
+
+# トレイアイコン設定をバックアップ付きでクリア
+WinPrep.exe tray -y --backup
+
+# デスクトップに reset 用ショートカットを作成
+WinPrep.exe shortcut reset
+```
+
+## 共通オプション
+
+以下のオプションは `kill` / `free` / `reset` / `tray` で共通して使えます。
+
+| オプション | 説明 |
+|---|---|
+| `--yes`, `-y` | 確認プロンプトをスキップする（非対話環境では必須） |
+| `--dry-run`, `-n` | 実処理を行わず、実行予定のみ表示する |
+| `--verbose`, `-v` | 詳細ログ（経過・個別結果・メモリ差分など）を表示する。既定は件数・合計のみ |
+| `--auto-close` | 終了時のキー入力待ちをしない |
+| `-h`, `--help`, `/?` | ヘルプを表示する（全コマンド共通） |
+
+---
+
+## コマンド詳細
 
 ### `kill`
 
-現在のユーザーセッションに属するプロセスを終了対象にし、最後に `explorer` を再起動します。
+現在のユーザーセッションに属するプロセスを終了し、最後に `explorer` を再起動します。
 
-次は終了しません。
+```text
+WinPrep.exe kill [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close] [--keep NAME...]
+```
 
-- Session 0（サービス）
+#### 終了しないプロセス（保護対象）
+
+- Session 0（Windows サービス）
 - セッション骨格（`csrss` / `winlogon` / `dwm` / `fontdrvhost`）
-- `explorer`（直後に入れ替え）、`svchost`、`sshd` / `ssh-agent`、本ツール自身
-- **起動元プロセス（祖先）** — 親シェルなど、起動経路上のプロセスは残す
+- `explorer`（終了ループでは残し、直後に再起動で入れ替え）
+- `svchost`、`sshd` / `ssh-agent`、本ツール自身（`WinPrep`）
+- セキュリティ製品のユーザーセッション側プロセス（`MsMpEng*` / `NisSrv*` / `SecurityHealth*` / `SgrmBroker*` / `MsSense*` / `Sense*`）
+- **起動元プロセス（祖先）および自コンソール** — 親シェルや `conhost` など、起動経路上のプロセス
 - `--keep` で指定したプロセス名
 
-既定では確認プロンプトが出ます。`--yes` / `-y` でスキップできます。
+#### 専用オプション
+
+| オプション | 説明 |
+|---|---|
+| `--keep NAME...` | 終了対象から外すプロセス名（`.exe` 省略可。`--keep A B` または `--keep A --keep B`） |
+
+#### 使用例
+
+```powershell
+WinPrep.exe kill -y
+WinPrep.exe kill -y --verbose
+WinPrep.exe kill -y --keep notepad calc
+```
+
+---
 
 ### `free`
 
-メモリを解放します。
+ワーキングセットのトリムや各種メモリリストの解放を行います。
 
-解放処理は **明示指定** です。フラグを何も付けないと何もしません（すべて skipped）。  
-まとめて実行する場合は `--all` を使います（Mem Reduct 相当の解放 + プロセス WS トリム）。
+```text
+WinPrep.exe free [--all] [--trim] [--standby] [--system-ws] [--modified] [--standby-low]
+                 [--file-cache] [--registry] [--combine] [--volume-cache]
+                 [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close]
+```
+
+解放項目は **明示指定** です。フラグを 1 つも指定しない場合は何も実行しません（すべて skip）。まとめて実行する場合は `--all` を使います（Mem Reduct 相当の解放 + プロセス WS トリム）。
+
+#### 解放フラグ
 
 | フラグ | 内容 |
 |---|---|
-| `--all` | 下記をすべて実行 |
-| `--trim` | プロセス WS トリム |
-| `--standby` | スタンバイリスト解放 |
-| `--system-ws` | システムワーキングセット解放（MemoryEmptyWorkingSets） |
-| `--modified` | Modified List フラッシュ |
-| `--standby-low` | Low Priority Standby 解放 |
-| `--file-cache` | システムファイルキャッシュ解放 |
-| `--registry` | レジストリキャッシュ解放（Windows 8.1+） |
-| `--combine` | メモリリスト結合（Windows 10+） |
-| `--volume-cache` | ボリュームキャッシュフラッシュ |
+| `--all` | 下の項目をすべて実行 |
+| `--trim` | プロセスワーキングセットのトリム |
+| `--standby` | スタンバイリストの解放 |
+| `--system-ws` | システムワーキングセットの解放（`MemoryEmptyWorkingSets`） |
+| `--modified` | Modified List のフラッシュ |
+| `--standby-low` | Low Priority Standby の解放 |
+| `--file-cache` | システムファイルキャッシュの解放 |
+| `--registry` | レジストリキャッシュの解放（Windows 8.1+） |
+| `--combine` | メモリリストの結合（Windows 10+） |
+| `--volume-cache` | ボリュームキャッシュのフラッシュ |
+
+#### 使用例
+
+```powershell
+# スタンバイリストだけ解放
+WinPrep.exe free --standby
+
+# 詳細ログ付きで解放
+WinPrep.exe free --standby --verbose
+
+# すべて解放（予定確認のみ）
+WinPrep.exe free --all --dry-run --verbose
+```
+
+---
 
 ### `reset`
 
-次の順で実行します。
+プロセス一掃とメモリ解放を連続して実行します。
 
-1. `kill`（`--yes` / `--keep` 等を引き継ぐ）
-2. `explorer` 再起動（kill 内）
-3. `free`（**最強固定**: Mem Reduct 相当 + trim。`free --all` 相当）
+```text
+WinPrep.exe reset [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close] [--keep NAME...]
+```
 
-`kill` の確認で中止した場合、`free` は実行しません。
+#### 実行順
 
-### `shortcut`
+1. `kill` を実行（`--yes` / `--keep` などを引き継ぐ）
+2. `explorer` を再起動（`kill` 内）
+3. `free --all` 相当の解放を実行（全項目固定）
 
-マウスで叩けるように、現在の `WinPrep.exe` を指す `.lnk` を作ります。
+`kill` の確認プロンプトで中止した場合、`free` は実行しません。
 
-| preset | ファイル名 | 埋め込まれる引数 |
-|---|---|---|
-| `free` | `WinPrep Free.lnk` | `free --all --verbose` |
-| `kill` | `WinPrep Kill.lnk` | `kill --verbose` |
-| `reset` | `WinPrep Reset.lnk` | `reset --verbose` |
-| `tray` | `WinPrep Tray.lnk` | `tray --backup --verbose` |
+#### 専用オプション
 
-- **確認あり**（`-y` は付けない）。非対話で使うときだけ自分で `-y` を足す（`apt -y` と同じ）。
-- **`--auto-close` なし**（結果を見てキーで閉じる）。
-- Target は **今起動している exe のパス**。Debug で作ると Debug を指すので、配布用は Release から作る。
-- アイコンは exe と同階層の `winprep-<preset>.ico`（あれば）。無い場合は exe に埋め込んだアイコン。
-
-配置先:
-
-| 指定 | 結果 |
+| オプション | 説明 |
 |---|---|
-| なし | デスクトップ（`DesktopDirectory`） |
-| `--desktop` / `--start-menu` / `--path` | **指定した場所だけ**（複数可） |
-| `--start-menu` | `Environment.SpecialFolder.Programs` |
-| `--path` | `.lnk` パス、またはディレクトリ（その下に既定名） |
-| `--force` / `-f` | 同名を上書き（なければ存在時は失敗） |
+| `--keep NAME...` | `kill` 段で終了対象から外すプロセス名（`.exe` 省略可、複数指定可） |
+
+#### 使用例
+
+```powershell
+WinPrep.exe reset -y
+WinPrep.exe reset -y --keep notepad
+WinPrep.exe reset -n
+```
+
+---
 
 ### `tray`
 
-`HKCU\Control Panel\NotifyIconSettings` をキーごと削除し、通知領域のアイコン設定を初期状態に戻します。
+`HKCU\Control Panel\NotifyIconSettings` をキーごと削除し、通知領域（タスクトレイ）のアイコン設定を初期状態に戻します。
 
-次の順で実行します。
+```text
+WinPrep.exe tray [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close]
+                 [--no-restart] [--backup]
+```
 
-1. （`--backup` 時）`reg.exe export` で `.reg` に保存
-2. `explorer` 停止（`--no-restart` 時はスキップ）
-3. キー削除
-4. `explorer` 起動（`--no-restart` 時はスキップ）
+#### 実行順
 
-削除されるもの:
+1. （`--backup` 指定時）`reg.exe export` で `.reg` ファイルに保存
+2. `explorer` を停止（`--no-restart` 指定時はスキップ）
+3. `NotifyIconSettings` キーを削除
+4. `explorer` を起動（`--no-restart` 指定時はスキップ）
 
-- アイコン 1 件ごとのサブキー（`ExecutablePath` / `IconGuid` / `IsPromoted` / `StartPos` / `IconSnapshot` など。ビルドや版数の変わるパスで増殖し、消えない残骸になる）
+#### 削除されるもの
+
+- アイコン 1 件ごとのサブキー（`ExecutablePath` / `IconGuid` / `IsPromoted` / `StartPos` / `IconSnapshot` など。ビルドや版数ごとにパスが変わって増殖した残骸を含む）
 - 直下の `UIOrderList`（並び順）、`Version`、`MigrationStatus`
 
-対象は実行ユーザーの `HKCU` だけで、特権は不要（`app.manifest` のため結果として昇格実行になるが、書き込むのは同じユーザーの `HKCU`）。`explorer` を再起動しないと反映されません。
+対象は実行ユーザーの `HKCU` のみです。変更の反映には `explorer` の再起動が必要です。
 
-## OPTIONS
-
-### 共通
-
-| オプション | 説明 |
-|---|---|
-| `--verbose`, `-v` | Trace を Verbose にする（経過・個別結果）。既定は Information（件数・合計） |
-| `--dry-run`, `-n` | 実処理せず予定のみ表示 |
-| `--auto-close` | 終了時のキー待ちをしない |
-| `-h`, `--help`, `/?` | ヘルプ |
-
-### kill / reset
-
-| オプション | 説明 |
-|---|---|
-| `--yes`, `-y` | 確認プロンプトをスキップ |
-| `--keep NAME...` | 終了対象から外すプロセス名（`.exe` 可。`--keep A B` または `--keep A --keep B`） |
-
-### free
-
-上記 DESCRIPTION の各フラグを参照。
-
-### shortcut
-
-| オプション | 説明 |
-|---|---|
-| `preset` | `free` / `kill` / `reset` / `tray` |
-| `--desktop` | デスクトップに作成 |
-| `--start-menu` | スタートメニュー（Programs）に作成 |
-| `--path PATH` | 出力パスまたはディレクトリ（複数可） |
-| `--force`, `-f` | 同名を上書き |
-
-### tray
+#### 専用オプション
 
 | オプション | 説明 |
 |---|---|
 | `--no-restart` | `explorer` を再起動しない（次回ログオン等で反映） |
 | `--backup` | 削除前に `%LocalAppData%\WinPrep\backup\notifyiconsettings-<日時>-<PID>.reg` へ書き出す |
 
-## EXIT STATUS
+#### 使用例
 
-| code | 意味 |
-|---|---|
-| 0 | 成功 |
-| 1 | 引数エラー / 非 Windows / 非管理者 |
-| 2 | kill 段に失敗あり（対象終了失敗、または explorer 再起動失敗） |
-| 3 | free 段に失敗あり（trim の Failed、または各解放 API 失敗。trim の AccessDenied は含めない） |
-| 4 | kill と free の両方に失敗 |
-| 5 | 確認プロンプトで中止（`reset` 時は free 未実行） |
-| 6 | tray 失敗（レジストリ削除、または explorer 再起動に失敗） |
-
-## EXAMPLES
-
-```text
-# スタンバイだけ解放
-WinPrep.exe free --standby
-
-# メモリ解放を一通り実行
-WinPrep.exe free --all
-
-# 詳細ログ付き
-WinPrep.exe free --standby --verbose
-
-# プロセス一掃 + メモリ解放
-WinPrep.exe reset -y
-
-# 特定プロセスは残して一掃
-WinPrep.exe reset -y --keep notepad
-
-# プロセスだけ終了
-WinPrep.exe kill -y
-WinPrep.exe kill -y --verbose
-WinPrep.exe kill -y --keep notepad calc
-
-# 予定確認のみ
-WinPrep.exe free --all --dry-run --verbose
-WinPrep.exe reset -n
-
-# デスクトップに reset 用ショートカット
-WinPrep.exe shortcut reset
-
-# デスクトップとスタートメニューに free 用
-WinPrep.exe shortcut free --desktop --start-menu
-
-# 任意パス（上書き）
-WinPrep.exe shortcut kill --path "D:\Tools\WinPrep Kill.lnk" --force
-
-# トレイ設定クリア用（確認あり・バックアップ付き）
-WinPrep.exe shortcut tray
-
-# トレイアイコン設定をクリア（確認あり / explorer 再起動あり）
+```powershell
+# 確認あり・explorer 再起動ありでクリア
 WinPrep.exe tray
+
+# バックアップを取って即クリア
 WinPrep.exe tray -y --backup
 
-# 何を消すか中身を見たい
+# 削除対象の中身を確認するだけ
 WinPrep.exe tray -n -v
 
 # 設定だけ消して explorer は触らない
 WinPrep.exe tray -y --no-restart
 ```
 
-## BUILD
+---
+
+### `shortcut`
+
+マウス操作で起動できるよう、現在の `WinPrep.exe` を指すショートカット（`.lnk`）を作成します。
 
 ```text
-dotnet build -c Release
+WinPrep.exe shortcut <free|kill|reset|tray> [--desktop] [--start-menu] [--path PATH...] [--force|-f]
 ```
 
-成果物は `bin/Release/net48/WinPrep.exe` です。
+#### プリセット一覧
 
-## REQUIREMENTS
+| `preset` | ファイル名 | 埋め込まれる引数 |
+|---|---|---|
+| `free` | `WinPrep Free.lnk` | `free --all --verbose` |
+| `kill` | `WinPrep Kill.lnk` | `kill --verbose` |
+| `reset` | `WinPrep Reset.lnk` | `reset --verbose` |
+| `tray` | `WinPrep Tray.lnk` | `tray --backup --verbose` |
 
-- Windows
-- .NET Framework 4.8
-- 管理者権限
+#### ショートカットの仕様
 
-## NOTES
+- **確認プロンプトあり**（`-y` は付けません。非対話で使いたい場合だけ手動で `-y` を追加してください）
+- **`--auto-close` なし**（実行結果を確認したあとキー入力で閉じます）
+- リンク先は **実行中の `WinPrep.exe` のパス** です。Debug ビルドから作ると Debug 版を指すため、常用・配布用は Release ビルドから作成してください
+- アイコンは exe と同階層の `winprep-<preset>.ico` を使用します。見つからない場合は exe に埋め込まれたアイコンを使います
 
-- ログは `%LocalAppData%\WinPrep\logs\` に出力されます。
-- 「空きメモリの数値を盛る」ツールではなく、WS トリムと各種リスト解放を行うコマンドです。
-- `--standby` 等の成否は OS バージョンや権限状態に依存します。
-- トリム直後は一時的に応答性が落ちることがあります。
-- `kill` / `reset` は保護対象以外のユーザープロセスを終了します。必要なプロセスは `--keep` で残してください。
-- `tray` は `HKCU\Control Panel\NotifyIconSettings` をキーごと削除します。アイコンの表示/非表示と並び順が初期化されるので、状態を残したいときは `--backup` を付けてから実行してください（出力された `.reg` をダブルクリックで復元できます）。
-- `tray` が書き込むのは実行ユーザーの `HKCU` だけです。
+#### 配置先とオプション
+
+配置先オプションを省略すると、デスクトップ（`DesktopDirectory`）に作成します。1 つ以上指定した場合は **指定した場所だけ** に作成します（複数指定可）。
+
+| オプション | 説明 |
+|---|---|
+| `--desktop` | デスクトップに作成 |
+| `--start-menu` | スタートメニュー（`Environment.SpecialFolder.Programs`）に作成 |
+| `--path PATH...` | `.lnk` の出力パス、または配置先ディレクトリ（ディレクトリ指定時は既定のファイル名を使用、複数可） |
+| `--force`, `-f` | 同名ファイルが存在する場合に上書きする（未指定時は失敗） |
+
+#### 使用例
+
+```powershell
+# デスクトップに reset 用ショートカットを作成
+WinPrep.exe shortcut reset
+
+# デスクトップとスタートメニューに free 用を作成
+WinPrep.exe shortcut free --desktop --start-menu
+
+# 任意パスへ上書き作成
+WinPrep.exe shortcut kill --path "D:\Tools\WinPrep Kill.lnk" --force
+
+# トレイ設定クリア用（確認あり・バックアップ付き）を作成
+WinPrep.exe shortcut tray
+```
+
+---
+
+## 終了コード
+
+| コード | 意味 |
+|---|---|
+| `0` | 成功 |
+| `1` | 引数エラー / 非 Windows / 非管理者 / ショートカット作成失敗 |
+| `2` | `kill` 段に失敗あり（対象終了失敗、または `explorer` 再起動失敗） |
+| `3` | `free` 段に失敗あり（`trim` の Failed、または各解放 API の失敗。`trim` の AccessDenied は含めない） |
+| `4` | `kill` と `free` の両方に失敗 |
+| `5` | 確認プロンプトで中止（`reset` 時は `free` 未実行） |
+| `6` | `tray` 失敗（レジストリ削除、または `explorer` 再起動に失敗） |
+
+## ログと注意点
+
+- **ログ出力先**: 実行ログは `%LocalAppData%\WinPrep\logs\` に保存されます。
+- **メモリ解放の性質**: 空きメモリの表示を盛るためのツールではなく、WS トリムと各種リスト解放を行うコマンドです。`--standby` などの成否は OS バージョンや権限状態に依存します。
+- **トリム直後の挙動**: ワーキングセットをトリムした直後は、ページ再読み込みのため一時的に応答性が落ちることがあります。
+- **`kill` / `reset` の注意**: 保護対象以外のユーザープロセスをすべて終了します。残したいプロセスがある場合は `--keep` で指定してください。
+- **`tray` のバックアップと復元**: `HKCU\Control Panel\NotifyIconSettings` をキーごと削除するため、アイコンの表示/非表示と並び順が初期化されます。元の状態を残したい場合は `--backup` を付けて実行してください（出力された `.reg` ファイルをダブルクリックすると復元できます）。変更先は実行ユーザーの `HKCU` のみです。

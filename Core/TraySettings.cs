@@ -98,14 +98,14 @@ static class TraySettings
 
     static long SizeOf(object? value) {
         switch (value) {
-            case byte[] bytes: return bytes.Length;
-            case string s: return Encoding.Unicode.GetByteCount(s);
-            case string[] lines: {
-                    long total = 0;
-                    foreach (var line in lines) total += Encoding.Unicode.GetByteCount(line);
-                    return total;
-                }
-            default: return 8;
+        case byte[] bytes: return bytes.Length;
+        case string s: return Encoding.Unicode.GetByteCount(s);
+        case string[] lines: {
+            long total = 0;
+            foreach (var line in lines) total += Encoding.Unicode.GetByteCount(line);
+            return total;
+        }
+        default: return 8;
         }
     }
 }
