@@ -29,7 +29,7 @@ sealed class ShortcutCreator
 
         if (!TryResolvePreset(preset, out var displayName, out var arguments, out var fileName)) {
             Trace.TraceInformation($"不明な preset: {preset}");
-            Trace.TraceInformation("free / kill / reset のいずれかを指定してください。");
+            Trace.TraceInformation("free / kill / reset / tray のいずれかを指定してください。");
             return 1;
         }
 
@@ -106,6 +106,11 @@ sealed class ShortcutCreator
             displayName = "WinPrep Reset";
             arguments = "reset --verbose";
             fileName = "WinPrep Reset.lnk";
+            return true;
+        case "tray":
+            displayName = "WinPrep Tray";
+            arguments = "tray --backup --verbose";
+            fileName = "WinPrep Tray.lnk";
             return true;
         }
 

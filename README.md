@@ -12,7 +12,7 @@ WinPrep.exe free     [--all] [--trim] [--standby] [--system-ws] [--modified] [--
                      [--file-cache] [--registry] [--combine] [--volume-cache]
                      [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close]
 WinPrep.exe reset    [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close] [--keep NAME...]
-WinPrep.exe shortcut <free|kill|reset> [--desktop] [--start-menu] [--path PATH...] [--force|-f]
+WinPrep.exe shortcut <free|kill|reset|tray> [--desktop] [--start-menu] [--path PATH...] [--force|-f]
 WinPrep.exe tray     [--yes|-y] [--dry-run|-n] [--verbose|-v] [--auto-close]
                      [--no-restart] [--backup]
 ```
@@ -86,6 +86,7 @@ WinPrep は、Windows セッション上の不要プロセスを終了し、ワ�
 | `free` | `WinPrep Free.lnk` | `free --all --verbose` |
 | `kill` | `WinPrep Kill.lnk` | `kill --verbose` |
 | `reset` | `WinPrep Reset.lnk` | `reset --verbose` |
+| `tray` | `WinPrep Tray.lnk` | `tray --backup --verbose` |
 
 - **確認あり**（`-y` は付けない）。非対話で使うときだけ自分で `-y` を足す（`apt -y` と同じ）。
 - **`--auto-close` なし**（結果を見てキーで閉じる）。
@@ -145,7 +146,7 @@ WinPrep は、Windows セッション上の不要プロセスを終了し、ワ�
 
 | オプション | 説明 |
 |---|---|
-| `preset` | `free` / `kill` / `reset` |
+| `preset` | `free` / `kill` / `reset` / `tray` |
 | `--desktop` | デスクトップに作成 |
 | `--start-menu` | スタートメニュー（Programs）に作成 |
 | `--path PATH` | 出力パスまたはディレクトリ（複数可） |
@@ -205,6 +206,9 @@ WinPrep.exe shortcut free --desktop --start-menu
 
 # 任意パス（上書き）
 WinPrep.exe shortcut kill --path "D:\Tools\WinPrep Kill.lnk" --force
+
+# トレイ設定クリア用（確認あり・バックアップ付き）
+WinPrep.exe shortcut tray
 
 # トレイアイコン設定をクリア（確認あり / explorer 再起動あり）
 WinPrep.exe tray

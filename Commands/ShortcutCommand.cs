@@ -7,7 +7,7 @@ namespace WinPrep.Commands;
 static class ShortcutCommand
 {
     static readonly Argument<string> PresetArgument = new("preset") {
-        Description = "ショートカットの種類: free | kill | reset",
+        Description = "ショートカットの種類: free | kill | reset | tray",
     };
 
     static readonly Option<bool> DesktopOption = new("--desktop") {
